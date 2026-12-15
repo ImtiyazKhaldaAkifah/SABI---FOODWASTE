@@ -7,7 +7,7 @@ import '../models/models.dart';
 
 class RecipeAiService {
   // 🔑 Pastikan key ini BELUM PERNAH DI-RENAME di Google AI Studio
-   
+ 
   
   // 🟢 Gunakan model yang valid
   static const _models = ['gemini-3.6-flash'];
