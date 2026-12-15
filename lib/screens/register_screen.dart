@@ -64,9 +64,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 10),
             // Pakai Center biar kalau layarnya tinggi, isinya ada di tengah
             child: Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center, // Biar seimbang di tengah
-                children: [
+              child: SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
                   // 🔴 BAGIAN LOGO DENGAN ANIMASI (UKURAN PAS) 🔴
                   TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.5, end: 1.0),
@@ -171,7 +175,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       ),
                     ],
                   ),
-                ],
+                    ],
+                  ),
+                ),
               ),
             ),
           ),

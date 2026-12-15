@@ -55,7 +55,9 @@ class _HelpScreenState extends State<HelpScreen> with SingleTickerProviderStateM
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveContent(
+        maxWidth: 900,
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
@@ -105,6 +107,7 @@ class _HelpScreenState extends State<HelpScreen> with SingleTickerProviderStateM
             ),
           ],
         ),
+      ),
       ),
     );
   }

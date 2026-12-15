@@ -244,8 +244,10 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
         iconTheme: const IconThemeData(color: Colors.black),
       ),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+        child: ResponsiveContent(
+          maxWidth: 760,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -376,6 +378,7 @@ class _AccountSettingsScreenState extends State<AccountSettingsScreen> {
               ),
               const SizedBox(height: 40),
             ],
+          ),
           ),
         ),
       ),

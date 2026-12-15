@@ -78,7 +78,13 @@ class AppState extends ChangeNotifier {
     }
     items.add(item);
     notifyListeners();
-    if (notifOn) await NotificationService.scheduleExpiry(item);
+    if (notifOn) {
+      try {
+        await NotificationService.scheduleExpiry(item);
+      } catch (e) {
+        debugPrint('SABI jadwalkan notifikasi gagal: $e');
+      }
+    }
   }
 
   Future<void> removeItem(FoodItem f) async {
@@ -142,6 +148,7 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> generateAi({String? focus}) async {
+    if (aiLoading) return;
     aiLoading = true;
     aiError = null;
     notifyListeners();
@@ -150,10 +157,16 @@ class AppState extends ChangeNotifier {
       
       final r = await RecipeAiService.generate(items, focus: focus);
       
-      recipes.removeWhere((x) => x.isAi);
+      final newTitles = r.map((recipe) => recipe.title.toLowerCase()).toSet();
+      recipes.removeWhere((recipe) =>
+          recipe.isAi && newTitles.contains(recipe.title.toLowerCase()));
       recipes.insertAll(0, r);
     } catch (e) {
-      aiError = 'Gagal bikin resep: $e'; 
+      final message = '$e';
+      final reason = message.startsWith('Exception: ')
+          ? message.substring('Exception: '.length)
+          : message;
+      aiError = 'Gagal bikin resep: $reason';
     }
     aiLoading = false;
     notifyListeners();

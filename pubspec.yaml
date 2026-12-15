@@ -41,6 +41,12 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: "assets/images/logoo.png"
+  image_path: "assets/images/sabi_logo.jpg"
+  adaptive_icon_background: "#E0F5F0"
+  adaptive_icon_foreground: "assets/images/sabi_logo.jpg"
   min_sdk_android: 21
   remove_alpha_ios: true
+  windows:
+    generate: true
+    image_path: "assets/images/sabi_logo_rounded.png"
+    icon_size: 256

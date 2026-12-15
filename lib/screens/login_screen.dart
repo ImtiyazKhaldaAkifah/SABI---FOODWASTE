@@ -48,8 +48,11 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 30),
-              child: Column(
-                children: [
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
                   // 🔴 BAGIAN LOGO DENGAN ANIMASI 🔴
                   TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.5, end: 1.0),
@@ -162,7 +165,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ],
                   ),
                   const SizedBox(height: 30),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

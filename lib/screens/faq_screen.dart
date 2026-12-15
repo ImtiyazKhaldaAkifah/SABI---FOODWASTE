@@ -54,7 +54,9 @@ class _FaqScreenState extends State<FaqScreen> with SingleTickerProviderStateMix
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveContent(
+        maxWidth: 900,
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
@@ -107,6 +109,7 @@ class _FaqScreenState extends State<FaqScreen> with SingleTickerProviderStateMix
             )),
           ],
         ),
+      ),
       ),
     );
   }

@@ -54,7 +54,9 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
         elevation: 0,
         iconTheme: const IconThemeData(color: Colors.black),
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveContent(
+        maxWidth: 900,
+        child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
@@ -132,6 +134,7 @@ class _AboutScreenState extends State<AboutScreen> with SingleTickerProviderStat
             const SizedBox(height: 20),
           ],
         ),
+      ),
       ),
     );
   }

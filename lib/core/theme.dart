@@ -15,6 +15,26 @@ TextStyle ts({double size = 14, FontWeight w = FontWeight.w600, Color color = Co
 
 Color daysColor(int d) => d <= 2 ? C.red : (d <= 5 ? C.orange : C.green);
 
+class ResponsiveContent extends StatelessWidget {
+  final double maxWidth;
+  final Widget child;
+
+  const ResponsiveContent({super.key, required this.maxWidth, required this.child});
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth.isFinite && constraints.maxWidth < maxWidth
+              ? constraints.maxWidth
+              : maxWidth;
+          return Align(
+            alignment: Alignment.topCenter,
+            child: SizedBox(width: width, child: child),
+          );
+        },
+      );
+}
+
 class GradientBg extends StatelessWidget {
   final Widget child;
   const GradientBg({super.key, required this.child});

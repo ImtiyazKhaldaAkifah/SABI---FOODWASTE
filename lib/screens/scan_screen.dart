@@ -7,7 +7,6 @@ import '../models/models.dart';
 import '../services/app_state.dart';
 import '../services/classifier_service.dart';
 import '../services/shelf_life.dart';
-import 'stock_screen.dart';
 
 class ScanScreen extends StatefulWidget {
   final VoidCallback onClose;
@@ -33,7 +32,8 @@ class _ScanScreenState extends State<ScanScreen> {
   Future<void> _initCam() async {
     try {
       final cams = await availableCameras();
-      final c = CameraController(cams.first, ResolutionPreset.high, enableAudio: false);
+      final c = CameraController(cams.first, ResolutionPreset.high,
+          enableAudio: false);
       await c.initialize();
       if (!mounted) return;
       setState(() => _cam = c);
@@ -60,7 +60,9 @@ class _ScanScreenState extends State<ScanScreen> {
         _info = r == null ? null : ShelfLife.lookup(r.label);
       });
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Gagal scan: $e')));
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Gagal scan: $e')));
     }
     setState(() => _busy = false);
   }
@@ -74,22 +76,41 @@ class _ScanScreenState extends State<ScanScreen> {
     final i = _info;
     if (i == null) return;
     final state = context.read<AppState>();
+    final messenger = ScaffoldMessenger.of(context);
     await state.addItem(FoodItem(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
-        name: i.name, amount: 1, unit: 'Buah', category: i.category, emoji: i.emoji,
-        expiry: DateTime.now().add(Duration(days: i.fridge)),
-        createdAt: DateTime.now(), // 🔴 TAMBAHAN
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      name: i.name, amount: 1, unit: 'Buah', category: i.category,
+      emoji: i.emoji,
+      expiry: DateTime.now().add(Duration(days: i.fridge)),
+      createdAt: DateTime.now(), // 🔴 TAMBAHAN
     ));
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('${i.name} masuk daftar. Membuat resep AI...')));
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('Data ${i.name} berhasil masuk ke stok!'),
+        backgroundColor: C.teal,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
     _retake();
-    state.generateAi(focus: i.name); // resep AI dibuat dari bahan yang baru discan
+    state.generateAi(focus: i.name).then((_) {
+      if (!mounted || state.aiError == null) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Resep AI gagal dibuat: ${state.aiError}'),
+          backgroundColor: Colors.red.shade700,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    });
   }
 
   Widget _chip(String t, {double size = 11}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(16)),
-        child: Text(t, style: ts(size: size, color: Colors.white, w: FontWeight.w800)),
+        decoration: BoxDecoration(
+            color: Colors.black54, borderRadius: BorderRadius.circular(16)),
+        child: Text(t,
+            style: ts(size: size, color: Colors.white, w: FontWeight.w800)),
       );
 
   @override
@@ -101,11 +122,22 @@ class _ScanScreenState extends State<ScanScreen> {
         if (_shot != null)
           Image.file(File(_shot!.path), fit: BoxFit.cover)
         else if (c != null && c.value.isInitialized)
-          ClipRect(child: FittedBox(fit: BoxFit.cover, child: SizedBox(width: c.value.previewSize!.height, height: c.value.previewSize!.width, child: CameraPreview(c))))
+          ClipRect(
+              child: FittedBox(
+                  fit: BoxFit.cover,
+                  child: SizedBox(
+                      width: c.value.previewSize!.height,
+                      height: c.value.previewSize!.width,
+                      child: CameraPreview(c))))
         else
-          Center(child: Text(_error ?? 'Membuka kamera...', style: ts(color: Colors.white))),
+          Center(
+              child: Text(_error ?? 'Membuka kamera...',
+                  style: ts(color: Colors.white))),
         // frame
-        Positioned.fill(child: Padding(padding: const EdgeInsets.fromLTRB(30, 130, 30, 200), child: CustomPaint(painter: _Corners()))),
+        Positioned.fill(
+            child: Padding(
+                padding: const EdgeInsets.fromLTRB(30, 130, 30, 200),
+                child: CustomPaint(painter: _Corners()))),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(14),
@@ -115,7 +147,8 @@ class _ScanScreenState extends State<ScanScreen> {
                 _chip('● MobileNet AI Mode: ON'),
                 _round(Icons.bolt, () async {
                   _torch = !_torch;
-                  await _cam?.setFlashMode(_torch ? FlashMode.torch : FlashMode.off);
+                  await _cam
+                      ?.setFlashMode(_torch ? FlashMode.torch : FlashMode.off);
                 }),
               ]),
               const Spacer(),
@@ -129,20 +162,37 @@ class _ScanScreenState extends State<ScanScreen> {
                 _chip('Makanan tidak dikenali, coba Inputasi Manual'),
               const SizedBox(height: 14),
               Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                GestureDetector(onTap: _retake, child: _chip('Ambil Ulang Foto')),
+                GestureDetector(
+                    onTap: _retake, child: _chip('Ambil Ulang Foto')),
                 GestureDetector(
                   onTap: _snap,
-                  child: Container(width: 64, height: 64, decoration: const BoxDecoration(color: Colors.white70, shape: BoxShape.circle),
-                      child: _busy ? const Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(strokeWidth: 3)) : null),
+                  child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: const BoxDecoration(
+                          color: Colors.white70, shape: BoxShape.circle),
+                      child: _busy
+                          ? const Padding(
+                              padding: EdgeInsets.all(18),
+                              child: CircularProgressIndicator(strokeWidth: 3))
+                          : null),
                 ),
-                GestureDetector(onTap: _addToList, child: _chip('Masukkan Daftar')),
+                GestureDetector(
+                    onTap: _addToList, child: _chip('Masukkan Daftar')),
               ]),
               const SizedBox(height: 10),
               Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                GestureDetector(onTap: () => showAddItemSheet(context), child: _chip('Inputasi Manual')),
+                GestureDetector(
+                    onTap: () => showAddItemSheet(context),
+                    child: _chip('Inputasi Manual')),
                 const SizedBox(width: 14),
                 GestureDetector(
-                    onTap: () => showDialog(context: context, builder: (_) => const AlertDialog(title: Text('Panduan Inputasi'), content: Text('1. Taruh satu makanan di bidang polos.\n2. Pastikan cahaya cukup.\n3. Tekan tombol bulat.\n4. Cek hasil, lalu Masukkan Daftar.'))),
+                    onTap: () => showDialog(
+                        context: context,
+                        builder: (_) => const AlertDialog(
+                            title: Text('Panduan Inputasi'),
+                            content: Text(
+                                '1. Taruh satu makanan di bidang polos.\n2. Pastikan cahaya cukup.\n3. Tekan tombol bulat.\n4. Cek hasil, lalu Masukkan Daftar.'))),
                     child: _chip('Panduan Inputasi')),
               ]),
               const SizedBox(height: 8),
@@ -154,15 +204,28 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Widget _round(IconData i, VoidCallback f) => GestureDetector(
-      onTap: f, child: CircleAvatar(radius: 14, backgroundColor: Colors.white, child: Icon(i, size: 18, color: C.teal)));
+      onTap: f,
+      child: CircleAvatar(
+          radius: 14,
+          backgroundColor: Colors.white,
+          child: Icon(i, size: 18, color: C.teal)));
 }
 
 class _Corners extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
-    final p = Paint()..color = Colors.white..style = PaintingStyle.stroke..strokeWidth = 3..strokeCap = StrokeCap.round;
+    final p = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
     const l = 50.0;
-    for (final (x, y, dx, dy) in [(0.0, 0.0, 1.0, 1.0), (s.width, 0.0, -1.0, 1.0), (0.0, s.height, 1.0, -1.0), (s.width, s.height, -1.0, -1.0)]) {
+    for (final (x, y, dx, dy) in [
+      (0.0, 0.0, 1.0, 1.0),
+      (s.width, 0.0, -1.0, 1.0),
+      (0.0, s.height, 1.0, -1.0),
+      (s.width, s.height, -1.0, -1.0)
+    ]) {
       canvas.drawLine(Offset(x, y), Offset(x + dx * l, y), p);
       canvas.drawLine(Offset(x, y), Offset(x, y + dy * l), p);
     }
@@ -175,7 +238,7 @@ class _Corners extends CustomPainter {
 void showAddItemSheet(BuildContext context) {
   showModalBottomSheet(
     context: context,
-    isScrollControlled: true, 
+    isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
@@ -195,12 +258,22 @@ class _AddItemFormState extends State<_AddItemForm> {
   final _amountController = TextEditingController();
   String _selectedCategory = 'Lain-lain';
 
-  final List<String> _categories = ['Sayuran', 'Buah', 'Protein', 'Olahan Susu', 'Tepung', 'Karbohidrat', 'Bumbu', 'Lain-lain'];
+  final List<String> _categories = [
+    'Sayuran',
+    'Buah',
+    'Protein',
+    'Olahan Susu',
+    'Tepung',
+    'Karbohidrat',
+    'Bumbu',
+    'Lain-lain'
+  ];
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -208,36 +281,37 @@ class _AddItemFormState extends State<_AddItemForm> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
-              child: Text('Input Manual Stok', style: ts(size: 18, w: FontWeight.w900)),
+              child: Text('Input Manual Stok',
+                  style: ts(size: 18, w: FontWeight.w900)),
             ),
             const SizedBox(height: 16),
-            
             TextField(
               controller: _nameController,
               decoration: InputDecoration(
                 labelText: 'Nama Makanan (cth: Telur, Apel)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 isDense: true,
               ),
             ),
             const SizedBox(height: 12),
-            
             TextField(
               controller: _amountController,
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
                 labelText: 'Jumlah (cth: 1, 2, 500)',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 isDense: true,
               ),
             ),
             const SizedBox(height: 12),
-            
             DropdownButtonFormField<String>(
               value: _selectedCategory,
               decoration: InputDecoration(
                 labelText: 'Kategori',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                border:
+                    OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                 isDense: true,
               ),
               items: _categories.map((cat) {
@@ -248,41 +322,52 @@ class _AddItemFormState extends State<_AddItemForm> {
               },
             ),
             const SizedBox(height: 20),
-            
             SizedBox(
               width: double.infinity,
               height: 45,
               child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: C.teal,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
                   final name = _nameController.text.trim();
-                  final amount = int.tryParse(_amountController.text.trim()) ?? 1;
+                  final amount =
+                      int.tryParse(_amountController.text.trim()) ?? 1;
 
                   if (name.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Nama makanan tidak boleh kosong!')));
+                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                        content: Text('Nama makanan tidak boleh kosong!')));
                     return;
                   }
 
                   await context.read<AppState>().addItem(FoodItem(
-                    id: DateTime.now().microsecondsSinceEpoch.toString(),
-                    name: name,
-                    amount: amount,
-                    unit: 'Buah', 
-                    category: _selectedCategory,
-                    emoji: '🍽️', 
-                    expiry: DateTime.now().add(const Duration(days: 7)), 
-                    createdAt: DateTime.now(), // 🔴 TAMBAHAN
-                  ));
+                        id: DateTime.now().microsecondsSinceEpoch.toString(),
+                        name: name,
+                        amount: amount,
+                        unit: 'Buah',
+                        category: _selectedCategory,
+                        emoji: '🍽️',
+                        expiry: DateTime.now().add(const Duration(days: 7)),
+                        createdAt: DateTime.now(), // 🔴 TAMBAHAN
+                      ));
 
                   if (context.mounted) {
-                    Navigator.pop(context); 
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$name berhasil ditambahkan!')));
+                    Navigator.pop(context);
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text('Data $name berhasil masuk ke stok!'),
+                        backgroundColor: C.teal,
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
                   }
                 },
-                child: const Text('SIMPAN KE STOK', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                child: const Text('SIMPAN KE STOK',
+                    style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.bold)),
               ),
             ),
           ],

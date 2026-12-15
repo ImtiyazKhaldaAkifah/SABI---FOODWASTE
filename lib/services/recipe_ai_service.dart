@@ -7,22 +7,53 @@ import '../models/models.dart';
 
 class RecipeAiService {
   // 🔑 Pastikan key ini BELUM PERNAH DI-RENAME di Google AI Studio
-  static const _key = 'api key'; 
+   
   
   // 🟢 Gunakan model yang valid
   static const _models = ['gemini-3.6-flash'];
   static const _cacheKey = 'cached_recipes';
 
+  static String _apiErrorMessage(http.Response response) {
+    var message = '';
+    try {
+      final body = jsonDecode(response.body);
+      final error = body is Map ? body['error'] : null;
+      if (error is Map && error['message'] is String) {
+        message = error['message'] as String;
+      }
+    } on FormatException {
+      message = '';
+    }
+
+    if (response.statusCode == 429) {
+      return message.isEmpty
+          ? 'Kuota atau batas permintaan AI tercapai (HTTP 429). Coba lagi nanti.'
+          : 'Kuota atau batas permintaan AI tercapai (HTTP 429): $message';
+    }
+    if (response.statusCode == 401 || response.statusCode == 403) {
+      return message.isEmpty
+          ? 'Akses API AI ditolak (HTTP ${response.statusCode}). Periksa izin API key.'
+          : 'Akses API AI ditolak (HTTP ${response.statusCode}): $message';
+    }
+    return message.isEmpty
+        ? 'Permintaan AI gagal (HTTP ${response.statusCode}).'
+        : 'Permintaan AI gagal (HTTP ${response.statusCode}): $message';
+  }
+
   static Future<List<Recipe>> generate(List<FoodItem> stock, {String? focus}) async {
     if (_key.isEmpty || _key == 'MASUKKAN_KEY_BARU_DISINI') {
       throw Exception('API Key belum diisi atau masih teks bohongan!');
     }
+    final trimmedFocus = focus?.trim();
+    final cacheKey = trimmedFocus == null || trimmedFocus.isEmpty
+        ? _cacheKey
+        : '$_cacheKey.${Uri.encodeComponent(trimmedFocus.toLowerCase())}';
 
     String prompt;
-    if (focus != null && focus.isNotEmpty) {
+    if (trimmedFocus != null && trimmedFocus.isNotEmpty) {
       prompt = '''
-User meminta resep dengan bahan utama: "$focus".
-TUGAS UTAMA: Buat 3 resep sederhana dan murah yang menggunakan "$focus" sebagai bahan utama.
+User meminta resep dengan bahan utama: "$trimmedFocus".
+TUGAS UTAMA: Buat 3 resep sederhana dan murah yang menggunakan "$trimmedFocus" sebagai bahan utama.
 Balas HANYA JSON array dengan format:
 [{"title":"","difficulty":"Mudah|Sedang|Sulit","minutes":15,"servings":2,
 "ingredients":[{"name":"","qty":""}],"steps":[""],"tips":[""]}]''';
@@ -39,6 +70,7 @@ Balas HANYA JSON array dengan format:
 "ingredients":[{"name":"","qty":""}],"steps":[""],"tips":[""]}]''';
     }
 
+    String? lastError;
     for (final model in _models) {
       for (var attempt = 0; attempt < 2; attempt++) {
         try {
@@ -60,7 +92,7 @@ Balas HANYA JSON array dengan format:
               'contents': [{'parts': [{'text': prompt}]}],
               'generationConfig': {'responseMimeType': 'application/json'},
             }),
-          ).timeout(const Duration(seconds: 30));
+          ).timeout(const Duration(seconds: 60));
 
           if (res.statusCode == 200) {
             final text = jsonDecode(res.body)['candidates'][0]['content']['parts'][0]['text'] as String;
@@ -69,15 +101,22 @@ Balas HANYA JSON array dengan format:
 
             final prefs = await SharedPreferences.getInstance();
             final listJson = list.map((e) => jsonEncode(e)).toList(); 
-            await prefs.setStringList(_cacheKey, listJson);
+            await prefs.setStringList(cacheKey, listJson);
 
             return recipes;
           }
           
-          if (res.statusCode == 503) {
-            final waitTime = pow(2, attempt).toInt() + Random().nextInt(1000);
-            print('Model $model sibuk (503). Menunggu ${waitTime}ms...');
-            await Future.delayed(Duration(milliseconds: waitTime));
+          if (res.statusCode == 429 || res.statusCode == 503) {
+            if (attempt == 1) {
+              throw Exception(_apiErrorMessage(res));
+            }
+            final retryAfter = int.tryParse(res.headers['retry-after'] ?? '');
+            final waitTime = res.statusCode == 429
+                ? Duration(seconds: (retryAfter ?? 10).clamp(1, 60))
+                : Duration(
+                    milliseconds:
+                        pow(2, attempt).toInt() + Random().nextInt(1000));
+            await Future.delayed(waitTime);
             continue; 
           }
 
@@ -85,9 +124,17 @@ Balas HANYA JSON array dengan format:
           print('Status: ${res.statusCode}');
           print('Body: ${res.body}');
           print('================================');
-          throw Exception('API Google Error (Kode: ${res.statusCode}). Cek detail di terminal.');
+          throw Exception(_apiErrorMessage(res));
 
+        } on TimeoutException {
+          lastError =
+              'Server AI tidak merespons dalam 60 detik. Periksa koneksi internet lalu coba lagi.';
+          break;
         } catch (e) {
+          final message = '$e';
+          lastError = message.startsWith('Exception: ')
+              ? message.substring('Exception: '.length)
+              : message;
           print('Percobaan ke-${attempt + 1} untuk model $model gagal: $e');
           if (attempt == 1) break;
         }
@@ -96,7 +143,7 @@ Balas HANYA JSON array dengan format:
 
     print('Semua model gagal. Mencoba mengambil dari cache lokal...');
     final prefs = await SharedPreferences.getInstance();
-    final cachedList = prefs.getStringList(_cacheKey);
+    final cachedList = prefs.getStringList(cacheKey);
 
     if (cachedList != null && cachedList.isNotEmpty) {
       return [
@@ -104,7 +151,7 @@ Balas HANYA JSON array dengan format:
           Recipe.fromJson(jsonDecode(cachedList[i]), i)
       ];
     } else {
-      throw Exception('Server AI sedang sibuk / API Key salah. Coba lagi nanti.');
+      throw Exception(lastError ?? 'Server AI gagal merespons. Coba lagi nanti.');
     }
   }
 }
