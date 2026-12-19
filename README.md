@@ -14,7 +14,7 @@
 - 📦 **Manajemen Stok Pintar**: Menyimpan dan memantau daftar stok bahan makanan secara *real-time* dengan sinkronisasi *cloud* (Supabase).
 - ⏳ **Pengingat Kadaluarsa**: Notifikasi otomatis untuk bahan makanan yang akan segera kadaluarsa (H-3).
 - 🍳 **Generator Resep AI**: Memanfaatkan **Google Gemini AI** untuk menghasilkan resep masakan dalam Bahasa Indonesia yang disesuaikan dengan sisa stok bahan pengguna.
-- 📴 **Offline Mode**: Resep terakhir yang di-*generate* akan disimpan secara lokal (menggunakan `shared_preferences`), sehingga dapat diakses kembali meskipun tanpa koneksi internet.
+- 📴 **Offline Mode**: Resep terakhir yang di-*generate* disimpan secara lokal. Katalog resep lokal juga bisa digunakan tanpa API atau koneksi internet.
 
 ## 🛠️ Teknologi & Arsitektur
 
@@ -42,3 +42,21 @@ Ikuti langkah-langkah berikut untuk menjalankan aplikasi di lingkungan lokal kam
    ```bash
    git clone https://github.com/ImtiyazKhaldaAkifah/SABI---FOODWASTE.git
    cd SABI---FOODWASTE
+   ```
+2. **Atur API key Gemini untuk pengembangan lokal:**
+   Buka `secrets.json` di root project, lalu ganti nilainya dengan API key baru
+   dari Google AI Studio. File ini diabaikan Git, jadi jangan pindahkan key ke
+   source code.
+   ```json
+   {
+     "GEMINI_API_KEY": "KEY_DARI_GOOGLE_AI_STUDIO"
+   }
+   ```
+3. **Jalankan aplikasi:**
+   Pilih konfigurasi **SABI** pada tab Run and Debug di VS Code lalu tekan F5,
+   atau jalankan:
+   ```bash
+   flutter run --dart-define-from-file=secrets.json
+   ```
+   Jangan commit key; untuk aplikasi produksi, gunakan backend agar key tidak
+   tertanam di aplikasi.

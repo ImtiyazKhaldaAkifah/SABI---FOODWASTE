@@ -223,6 +223,27 @@ class _RecipeScreenState extends State<RecipeScreen> {
                       elevation: 0,
                     ),
                   ),
+                  TextButton.icon(
+                    onPressed: s.aiLoading
+                        ? null
+                        : () {
+                            final focus = _focusController.text.trim().isEmpty
+                                ? null
+                                : _focusController.text.trim();
+                            s.generateLocalRecipes(focus: focus);
+                          },
+                    icon: const Icon(Icons.offline_bolt),
+                    label: Text(
+                      'COBA RESEP LOKAL GRATIS',
+                      style: ts(size: 11, w: FontWeight.w700),
+                    ),
+                  ),
+                  if (s.recipeNotice != null)
+                    Text(
+                      s.recipeNotice!,
+                      textAlign: TextAlign.center,
+                      style: ts(size: 11, w: FontWeight.w600, color: C.teal),
+                    ),
                   if (s.aiError != null) ...[
                     const SizedBox(height: 8),
                     Text(

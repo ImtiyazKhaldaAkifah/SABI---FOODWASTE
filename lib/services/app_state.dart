@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/config.dart';
 import '../models/models.dart';
 import 'notification_service.dart';
+import 'local_recipe_service.dart';
 import 'recipe_ai_service.dart';
 import 'shelf_life.dart';
 
@@ -13,6 +14,7 @@ class AppState extends ChangeNotifier {
   final Set<String> favorites = {};
   bool aiLoading = false;
   String? aiError;
+  String? recipeNotice;
   bool notifOn = true;
 
   SupabaseClient get _db => Supabase.instance.client;
@@ -50,26 +52,31 @@ class AppState extends ChangeNotifier {
         emoji: '${r['emoji']}',
         expiry: DateTime.parse('${r['expiry']}'),
         // 🔴 PENGAMAN BUAT DATA LAMA YANG BELUM ADA created_at
-        createdAt: r['created_at'] != null 
-            ? DateTime.parse('${r['created_at']}') 
+        createdAt: r['created_at'] != null
+            ? DateTime.parse('${r['created_at']}')
             : DateTime.now(),
       );
 
-  List<FoodItem> get expiring => (items.where((e) => e.daysLeft <= 4).toList()..sort((a, b) => a.daysLeft.compareTo(b.daysLeft)));
+  List<FoodItem> get expiring => (items.where((e) => e.daysLeft <= 4).toList()
+    ..sort((a, b) => a.daysLeft.compareTo(b.daysLeft)));
 
   Future<void> addItem(FoodItem f) async {
     var item = f;
     if (AppConfig.ready && _db.auth.currentUser != null) {
       try {
-        final row = await _db.from('stock_items').insert({
-          'user_id': _db.auth.currentUser!.id, 
-          'name': f.name,
-          'amount': f.amount,
-          'unit': f.unit,
-          'category': f.category,
-          'emoji': f.emoji,
-          'expiry': f.expiry.toIso8601String().substring(0, 10),
-        }).select().single();
+        final row = await _db
+            .from('stock_items')
+            .insert({
+              'user_id': _db.auth.currentUser!.id,
+              'name': f.name,
+              'amount': f.amount,
+              'unit': f.unit,
+              'category': f.category,
+              'emoji': f.emoji,
+              'expiry': f.expiry.toIso8601String().substring(0, 10),
+            })
+            .select()
+            .single();
         item = _fromRow(row);
       } catch (e) {
         syncError = '$e';
@@ -116,7 +123,7 @@ class AppState extends ChangeNotifier {
         debugPrint('SABI update stok gagal: $e');
       }
     }
-    
+
     final index = items.indexWhere((e) => e.id == updatedItem.id);
     if (index != -1) {
       items[index] = updatedItem;
@@ -140,7 +147,8 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  int available(Recipe r) => r.ingredients.where((i) => stockFor(i.name) != null).length;
+  int available(Recipe r) =>
+      r.ingredients.where((i) => stockFor(i.name) != null).length;
 
   void toggleFav(String id) {
     favorites.contains(id) ? favorites.remove(id) : favorites.add(id);
@@ -151,16 +159,21 @@ class AppState extends ChangeNotifier {
     if (aiLoading) return;
     aiLoading = true;
     aiError = null;
+    recipeNotice = null;
+    recipes.removeWhere((recipe) => recipe.id.startsWith('local_'));
     notifyListeners();
     try {
-      if (items.isEmpty) throw Exception('Stok bahan masih kosong, tambahkan dulu ya!');
-      
+      if (items.isEmpty && (focus == null || focus.trim().isEmpty)) {
+        throw Exception('Stok bahan masih kosong, tambahkan dulu ya!');
+      }
+
       final r = await RecipeAiService.generate(items, focus: focus);
-      
+
       final newTitles = r.map((recipe) => recipe.title.toLowerCase()).toSet();
       recipes.removeWhere((recipe) =>
           recipe.isAi && newTitles.contains(recipe.title.toLowerCase()));
       recipes.insertAll(0, r);
+      recipeNotice = null;
     } catch (e) {
       final message = '$e';
       final reason = message.startsWith('Exception: ')
@@ -169,6 +182,25 @@ class AppState extends ChangeNotifier {
       aiError = 'Gagal bikin resep: $reason';
     }
     aiLoading = false;
+    notifyListeners();
+  }
+
+  void generateLocalRecipes({String? focus}) {
+    if (aiLoading) return;
+    aiError = null;
+    final localRecipes =
+        LocalRecipeService.recommend(stock: items, focus: focus);
+    if (localRecipes.isEmpty) {
+      recipeNotice = null;
+      aiError = focus == null || focus.trim().isEmpty
+          ? 'Belum ada resep lokal yang cocok dengan stok saat ini.'
+          : 'Belum ada resep lokal untuk "$focus". Coba bahan seperti susu, telur, ikan, ayam, tahu, tempe, nasi, mi, kentang, atau wortel.';
+    } else {
+      recipes.removeWhere(
+          (recipe) => recipe.isAi || recipe.id.startsWith('local_'));
+      recipes.insertAll(0, localRecipes);
+      recipeNotice = 'Resep lokal gratis (tanpa AI).';
+    }
     notifyListeners();
   }
 }

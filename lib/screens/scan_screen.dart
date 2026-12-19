@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../models/models.dart';
@@ -20,7 +21,8 @@ class _ScanScreenState extends State<ScanScreen> {
   final _clf = ClassifierService();
   XFile? _shot;
   ShelfInfo? _info;
-  bool _busy = false, _torch = false;
+  bool _busy = false, _torch = false, _isInitializing = false;
+  bool _cameraNeedsSettings = false, _cameraPermissionDenied = false;
   String? _error;
 
   @override
@@ -30,15 +32,67 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _initCam() async {
+    if (_isInitializing) return;
+    setState(() {
+      _isInitializing = true;
+      _error = null;
+      _cameraNeedsSettings = false;
+      _cameraPermissionDenied = false;
+    });
+    CameraController? controller;
     try {
+      var permission = await Permission.camera.status;
+      if (permission.isDenied) {
+        permission = await Permission.camera.request();
+      }
+      if (!permission.isGranted) {
+        if (!mounted) return;
+        setState(() {
+          _cameraNeedsSettings =
+              permission.isPermanentlyDenied || permission.isRestricted;
+          _cameraPermissionDenied = true;
+          _error = _cameraNeedsSettings
+              ? 'Izin kamera diblokir. Buka pengaturan aplikasi dan izinkan Kamera.'
+              : 'Akses kamera belum diizinkan. Tekan "Izinkan Kamera" untuk mencoba lagi.';
+        });
+        return;
+      }
+
       final cams = await availableCameras();
-      final c = CameraController(cams.first, ResolutionPreset.high,
+      if (cams.isEmpty) {
+        throw StateError('Tidak ada kamera yang tersedia di perangkat ini.');
+      }
+      controller = CameraController(cams.first, ResolutionPreset.high,
           enableAudio: false);
-      await c.initialize();
+      await controller.initialize();
       if (!mounted) return;
-      setState(() => _cam = c);
+      setState(() => _cam = controller);
+      controller = null;
+    } on CameraException catch (e) {
+      if (!mounted) return;
+      final permissionError = e.code.toLowerCase().contains('permission');
+      setState(() {
+        _cameraNeedsSettings = permissionError;
+        _cameraPermissionDenied = permissionError;
+        _error = permissionError
+            ? 'Akses kamera ditolak. Izinkan kamera melalui pengaturan aplikasi.'
+            : 'Kamera tidak bisa dibuka: ${e.description ?? e.code}';
+      });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _error = 'Kamera tidak bisa dibuka: $e');
+    } finally {
+      await controller?.dispose();
+      if (mounted) setState(() => _isInitializing = false);
+    }
+  }
+
+  Future<void> _openCameraSettings() async {
+    final opened = await openAppSettings();
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Pengaturan aplikasi tidak dapat dibuka.')),
+      );
     }
   }
 
@@ -60,11 +114,12 @@ class _ScanScreenState extends State<ScanScreen> {
         _info = r == null ? null : ShelfLife.lookup(r.label);
       });
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('Gagal scan: $e')));
+      }
     }
-    setState(() => _busy = false);
+    if (mounted) setState(() => _busy = false);
   }
 
   void _retake() => setState(() {
@@ -130,9 +185,7 @@ class _ScanScreenState extends State<ScanScreen> {
                       height: c.value.previewSize!.width,
                       child: CameraPreview(c))))
         else
-          Center(
-              child: Text(_error ?? 'Membuka kamera...',
-                  style: ts(color: Colors.white))),
+          const SizedBox.expand(),
         // frame
         Positioned.fill(
             child: Padding(
@@ -199,6 +252,57 @@ class _ScanScreenState extends State<ScanScreen> {
             ]),
           ),
         ),
+        if (_shot == null && (c == null || !c.value.isInitialized))
+          // Keep permission actions above the full-screen camera controls.
+          Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_isInitializing)
+                    const CircularProgressIndicator(color: Colors.white)
+                  else
+                    const Icon(Icons.no_photography,
+                        color: Colors.white70, size: 42),
+                  const SizedBox(height: 16),
+                  Text(
+                    _error ?? 'Membuka kamera...',
+                    textAlign: TextAlign.center,
+                    style: ts(color: Colors.white),
+                  ),
+                  if (!_isInitializing && _error != null) ...[
+                    const SizedBox(height: 16),
+                    if (_cameraNeedsSettings)
+                      ElevatedButton(
+                        onPressed: _openCameraSettings,
+                        child: const Text('Buka Pengaturan'),
+                      )
+                    else if (_cameraPermissionDenied)
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 8,
+                        children: [
+                          ElevatedButton(
+                            onPressed: _initCam,
+                            child: const Text('Izinkan Kamera'),
+                          ),
+                          TextButton(
+                            onPressed: _openCameraSettings,
+                            child: const Text('Pengaturan'),
+                          ),
+                        ],
+                      )
+                    else
+                      ElevatedButton(
+                        onPressed: _initCam,
+                        child: const Text('Coba Lagi'),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+          ),
       ]),
     );
   }

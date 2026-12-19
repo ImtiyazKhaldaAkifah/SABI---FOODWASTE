@@ -5,7 +5,7 @@
          "name": "SABI",
          "request": "launch",
          "type": "dart",
-         "toolArgs": ["--dart-define=GEMINI_API_KEY=ISI_KEY_KAMU"]
+         "toolArgs": ["--dart-define-from-file=secrets.json"]
        }
      ]
    }

@@ -50,3 +50,6 @@ app.*.map.json
 # Rahasia dan salinan lama
 lib/core/config.dart
 /sabi/
+/secrets.json
+# Secret files
+secrets.json

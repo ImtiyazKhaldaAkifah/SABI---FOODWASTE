@@ -6,11 +6,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/models.dart';
 
 class RecipeAiService {
-  // 🔑 Pastikan key ini BELUM PERNAH DI-RENAME di Google AI Studio
- 
+  static const _key = String.fromEnvironment('GEMINI_API_KEY');
   
-  // 🟢 Gunakan model yang valid
-  static const _models = ['gemini-3.6-flash'];
+  static const _models = ['gemini-3.8-flash'];
   static const _cacheKey = 'cached_recipes';
 
   static String _apiErrorMessage(http.Response response) {
@@ -30,6 +28,18 @@ class RecipeAiService {
           ? 'Kuota atau batas permintaan AI tercapai (HTTP 429). Coba lagi nanti.'
           : 'Kuota atau batas permintaan AI tercapai (HTTP 429): $message';
     }
+    if (response.statusCode == 400 &&
+        message.toLowerCase().contains('api key not valid')) {
+      return 'API key Gemini tidak valid atau sudah dicabut. Buat key baru di '
+          'Google AI Studio, lalu jalankan ulang aplikasi.';
+    }
+    if (response.statusCode == 403 &&
+        (message.toLowerCase().contains('free tier is not available') ||
+            message.toLowerCase().contains('project-unavailable'))) {
+      return 'Project Gemini ini tidak memiliki akses ke free tier. Pilih '
+          'project lain yang memenuhi syarat di Google AI Studio atau aktifkan '
+          'billing untuk project ini.';
+    }
     if (response.statusCode == 401 || response.statusCode == 403) {
       return message.isEmpty
           ? 'Akses API AI ditolak (HTTP ${response.statusCode}). Periksa izin API key.'
@@ -41,8 +51,11 @@ class RecipeAiService {
   }
 
   static Future<List<Recipe>> generate(List<FoodItem> stock, {String? focus}) async {
-    if (_key.isEmpty || _key == 'MASUKKAN_KEY_BARU_DISINI') {
-      throw Exception('API Key belum diisi atau masih teks bohongan!');
+    if (_key.isEmpty) {
+      throw Exception(
+        'API key Gemini belum masuk ke build. Jalankan ulang dari folder '
+        'project dengan flutter run --dart-define-from-file=secrets.json.',
+      );
     }
     final trimmedFocus = focus?.trim();
     final cacheKey = trimmedFocus == null || trimmedFocus.isEmpty
@@ -90,7 +103,11 @@ Balas HANYA JSON array dengan format:
                 ]
               },
               'contents': [{'parts': [{'text': prompt}]}],
-              'generationConfig': {'responseMimeType': 'application/json'},
+              'generationConfig': {
+                'responseMimeType': 'application/json',
+                'maxOutputTokens': 4096,
+                'thinkingConfig': {'thinkingLevel': 'low'},
+              },
             }),
           ).timeout(const Duration(seconds: 60));
 
